@@ -1,0 +1,375 @@
+local ui = loadstring(game:HttpGet("https://pastebin.com/raw/wk7ZrGyr"))()
+
+local win = ui:Create({
+    Name = "My GUI (Generic RP)",
+    ThemeColor = Color3.fromRGB(155, 155, 155),
+    StartupSound = "rbxassetid://6958727243",
+    ThemeFont = Enum.Font.GothamBold
+})
+
+local maintab = win:Tab("Main")
+local esptab = win:Tab("Visual")
+local tpstab = win:Tab("Teleports")
+local misctab = win:Tab("Others")
+local helptab = win:Tab("Info")
+
+maintab:Label("Made by Donk")
+esptab:Label("Visual Features.")
+tpstab:Label("Teleport Bypass (Made by Donk)")
+misctab:Label("Other Features.")
+helptab:Label("GUI Controls Are Below, Script Credits Are At The Bottom!")
+helptab:Label("Show / Hide GUI: Right Alt")
+
+local function WorkingTp()
+        game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-49, 28, 255)
+end
+
+getgenv().lastSliderSet = nil
+getgenv().cframeLoopRunning = false
+getgenv().lastJumpSet = nil
+getgenv().jumpBoostEnabled = true
+getgenv().jumpConn = nil
+
+local uis = game:GetService("UserInputService")
+local players = game:GetService("Players")
+local workspace = game:GetService("Workspace")
+local debris = game:GetService("Debris")
+local lp = players.LocalPlayer
+
+local function getInputDirection()
+    local dir = Vector3.zero
+    if uis:IsKeyDown(Enum.KeyCode.W) then dir += Vector3.new(0, 0, 1) end
+    if uis:IsKeyDown(Enum.KeyCode.S) then dir += Vector3.new(0, 0, -1) end
+    if uis:IsKeyDown(Enum.KeyCode.A) then dir += Vector3.new(-1, 0, 0) end
+    if uis:IsKeyDown(Enum.KeyCode.D) then dir += Vector3.new(1, 0, 0) end
+    return dir.Magnitude > 0 and dir.Unit or nil
+end
+
+local function createBodyVelocity(hrp)
+    local bv = Instance.new("BodyVelocity")
+    bv.Name = "Velocity"
+    bv.MaxForce = Vector3.new(1e5, 0, 1e5)
+    bv.Velocity = Vector3.zero
+    bv.P = 1e4
+    bv.Parent = hrp
+    return bv
+end
+
+getgenv().applySpeed = function()
+    if getgenv().cframeLoopRunning then return end
+    getgenv().cframeLoopRunning = true
+    coroutine.wrap(function()
+        while getgenv().cframeLoopRunning do
+            local char = lp.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            local cam = workspace.CurrentCamera
+            if hrp and hum then
+                local speed = getgenv().lastSliderSet or 16
+                local bv = hrp:FindFirstChild("Velocity")
+                if speed < 19 then
+                    if bv then bv:Destroy() end
+                else
+                    bv = bv or createBodyVelocity(hrp)
+                    local inputDir = getInputDirection()
+                    if inputDir then
+                        local camCF = cam.CFrame
+                        local forward = Vector3.new(camCF.LookVector.X, 0, camCF.LookVector.Z).Unit
+                        local right = Vector3.new(camCF.RightVector.X, 0, camCF.RightVector.Z).Unit
+                        local moveVec = (forward * inputDir.Z + right * inputDir.X).Unit
+                        local currentY = hrp.Velocity.Y
+                        bv.Velocity = moveVec * speed + Vector3.new(0, currentY, 0)
+                    else
+                        bv.Velocity = Vector3.zero
+                    end
+                end
+            end
+            task.wait()
+        end
+    end)()
+end
+
+maintab:Slider("Player Speed", 20, 0, 45, function(v)
+    getgenv().lastSliderSet = (v == 8) and 16 or v
+    getgenv().applySpeed()
+end)
+
+getgenv().lastJumpSet = nil
+getgenv().jumpBoostEnabled = true
+getgenv().jumpConn = nil
+
+local players = game:GetService("Players")
+local debris = game:GetService("Debris")
+local lp = players.LocalPlayer
+
+local function applyJumpBoost(hum, hrp)
+    if getgenv().jumpConn then
+        getgenv().jumpConn:Disconnect()
+        getgenv().jumpConn = nil
+    end
+    getgenv().jumpConn = hum.StateChanged:Connect(function(_, new)
+        if new == Enum.HumanoidStateType.Jumping and getgenv().jumpBoostEnabled then
+            local boost = Instance.new("BodyVelocity")
+            boost.MaxForce = Vector3.new(0, 1e5, 0)
+            boost.Velocity = Vector3.new(0, getgenv().lastJumpSet or hum.JumpPower, 0)
+            boost.P = 1e4
+            boost.Parent = hrp
+            debris:AddItem(boost, 0.2)
+        end
+    end)
+end
+
+getgenv().applyJump = function()
+    local char = lp.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if hum and hrp then
+        hum.UseJumpPower = false
+        hum.JumpHeight = 50
+        applyJumpBoost(hum, hrp)
+    end
+end
+
+maintab:Slider("Jump Boost", 50, 0, 200, function(v)
+    getgenv().lastJumpSet = v
+    getgenv().applyJump()
+end)
+
+players.LocalPlayer.CharacterAdded:Connect(function(char)
+    char:WaitForChild("Humanoid")
+    char:WaitForChild("HumanoidRootPart")
+    getgenv().applyJump()
+end)
+
+players.LocalPlayer.CharacterAdded:Connect(function(char)
+	char:WaitForChild("Humanoid")
+	char:WaitForChild("HumanoidRootPart")
+	getgenv().applyJump()
+end)
+
+local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
+local UIS = game:GetService("UserInputService")
+
+local InfiniteJumpEnabled = false
+
+maintab:Button("Infinite Jump", function(v)
+    InfiniteJumpEnabled = not InfiniteJumpEnabled
+
+    StarterGui:SetCore("SendNotification", {
+        Title = "Infinite Jump",
+        Text = InfiniteJumpEnabled and "Infinite Jump Enabled." or "Infinite Jump Disabled.",
+        Duration = 3,
+    })
+end)
+
+UIS.JumpRequest:Connect(function()
+    if InfiniteJumpEnabled then
+        local Player = game.Players.LocalPlayer
+        local Character = Player.Character or Player.CharacterAdded:Wait()
+        local Humanoid = Character:FindFirstChild("Humanoid")
+        if Humanoid then
+            Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+maintab:Button("GRG Teleport Tool", function()
+local Player = game.Players.LocalPlayer
+local Backpack = Player:WaitForChild("Backpack")
+
+local teleportTool = Instance.new("Tool")
+teleportTool.Name = "GRG Teleport"
+teleportTool.RequiresHandle = false
+teleportTool.Parent = Backpack
+
+local function WorkingTp()
+    Player.Character.HumanoidRootPart.CFrame = CFrame.new(-49, 28, 255)
+end
+
+teleportTool.Activated:Connect(function()
+    local mouse = Player:GetMouse()
+    local targetPosition = mouse.Hit.p
+    WorkingTp()
+    task.wait(0.25)
+    Player.Character.HumanoidRootPart.CFrame = CFrame.new(targetPosition)
+end)
+end)
+
+local ESPEnabled = false
+local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
+
+esptab:Button("Player ESP", function()
+    ESPEnabled = not ESPEnabled
+
+    if ESPEnabled then
+        for _, TargetPlayer in ipairs(Players:GetPlayers()) do
+            if TargetPlayer ~= Players.LocalPlayer and TargetPlayer.Character then
+                if not TargetPlayer.Character:FindFirstChild("ESPHighlight") then
+                    local Highlight = Instance.new("Highlight")
+                    Highlight.Name = "ESPHighlight"
+                    Highlight.Parent = TargetPlayer.Character
+                    Highlight.Adornee = TargetPlayer.Character
+                    Highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+
+                    local TeamColor = TargetPlayer.Team and TargetPlayer.Team.TeamColor.Color or Color3.new(1, 1, 1)
+                    Highlight.FillColor = TeamColor
+                    Highlight.OutlineColor = TeamColor
+                end
+            end
+        end
+
+        StarterGui:SetCore("SendNotification", {
+            Title = "Player ESP",
+            Text = "Enabled.",
+            Duration = 3,
+        })
+    else
+        for _, TargetPlayer in ipairs(Players:GetPlayers()) do
+            if TargetPlayer.Character then
+                local highlight = TargetPlayer.Character:FindFirstChild("ESPHighlight")
+                if highlight then
+                    highlight:Destroy()
+                end
+            end
+        end
+
+        StarterGui:SetCore("SendNotification", {
+            Title = "Player ESP",
+            Text = "Disabled.",
+            Duration = 3,
+        })
+    end
+end)
+
+maintab:Button("Escape Jail (Once Per Server, Instant.)", function()
+local args = { [1] = "Peasant" }
+game:GetService("ReplicatedStorage"):WaitForChild("Remotes", 9e9):WaitForChild("FriendSpawn", 9e9):FireServer(unpack(args))
+end)
+
+maintab:Button("Suspicion Points", function(v)
+game:GetService("StarterGui"):SetCore("SendNotification",{
+ Title="Suspicion Points",
+ Text=string.format("%.2f",game.Players.LocalPlayer:GetAttribute("SuspicionPoints")),
+ Duration=3
+})
+end)
+
+tpstab:Button("Spawn", function()
+    WorkingTp()
+    task.wait(0.25)
+    game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-1, 23, 399)
+end)
+
+tpstab:Button("Leader Tower", function()
+    WorkingTp()
+    task.wait(0.25)
+    game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(0, 44, 428)
+end)
+
+tpstab:Button("Arena", function()
+    game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-227, 35, 309)
+end)
+
+tpstab:Button("Karl's Karts", function()
+    WorkingTp()
+    task.wait(0.25)
+    game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-258, 26, 462)
+end)
+
+tpstab:Button("Council Area", function()
+    WorkingTp()
+    task.wait(0.25)
+    game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-1, 46, 625)
+end)
+
+tpstab:Button("Barbarian Town", function()
+    WorkingTp()
+    task.wait(0.25)
+    game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(0, 7, -1299)
+end)
+
+tpstab:Button("Barbarian Doctor", function()
+    game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-63, -1, -1267)
+end)
+
+tpstab:Button("Food Store", function()
+    game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(72, 24, 301)
+end)
+
+tpstab:Button("Doctor Store", function()
+    WorkingTp()
+end)
+
+tpstab:Button("Mountains", function()
+    local function WorkingTp()
+        game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-49, 28, 255)
+    end
+    WorkingTp()
+    task.wait(0.25)
+    game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-407, 159, 181)
+end)
+
+misctab:Button("Infinite Yield", function()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+end)
+
+misctab:Button("Audio Logger", function()
+loadstring(game:HttpGet(('https://raw.githubusercontent.com/infyiff/backup/main/audiologger.lua'),true))()
+end)
+
+misctab:Button("F3X Building Tools", function()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/infyiff/backup/refs/heads/main/f3x.lua"))()
+end)
+
+helptab:Button("Copy Owner Discord Username", function()
+local StarterGui = game:GetService("StarterGui")
+
+StarterGui:SetCore("SendNotification", {
+    Title = "Discord Username",
+    Text = "Copied to your clipboard!",
+    Duration = 3,
+    Button1 = "alright fella",
+})
+setclipboard("ghostofcelleron")
+end)
+
+helptab:Button("Copy Discord Server Invite", function()
+local StarterGui = game:GetService("StarterGui")
+
+StarterGui:SetCore("SendNotification", {
+    Title = "Discord Invite",
+    Text = "Copied to your clipboard!",
+    Duration = 3,
+    Button1 = "alright fella",
+})
+setclipboard("https://discord.gg/xSDwMhae")
+end)
+
+local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
+local player = Players.LocalPlayer
+
+local function startCheck()
+    local function checkSuspicious()
+        local val = player:GetAttribute("IsSuspicious")
+        if val == true then
+            StarterGui:SetCore("SendNotification", {
+                Title = "Alert",
+                Text = "You are currently marked as suspicious. Please switch servers to fix.",
+                Duration = 5
+            })
+        end
+        task.delay(5, checkSuspicious)
+    end
+    checkSuspicious()
+end
+
+player.CharacterAdded:Connect(function()
+    startCheck()
+end)
+
+if player.Character then
+    startCheck()
+end
